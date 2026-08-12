@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -10,10 +11,14 @@ import duckdb
 import pandas as pd
 from langchain_core.tools import tool
 
+from app.services.excel_service import get_excel_load_config, load_excel_dataframe
+
 
 def _sanitize_table_name(raw: str) -> str:
     """Ensure the table name is a valid DuckDB identifier."""
-    name = raw.replace("-", "_").replace(" ", "_").lower()
+    name = re.sub(r"[^\w]+", "_", raw, flags=re.UNICODE).strip("_").lower()
+    if not name:
+        name = "data"
     if name[0:1].isdigit():
         name = f"t_{name}"
     return name
@@ -34,7 +39,14 @@ def _get_connection(file_path: str) -> duckdb.DuckDBPyConnection:
             f'CREATE TABLE "{table_name}" AS SELECT * FROM read_parquet(\'{file_path}\')'
         )
     elif p.suffix.lower() in (".xlsx", ".xls"):
-        df = pd.read_excel(file_path)
+        if p.suffix.lower() == ".xls":
+            raise ValueError(
+                "Legacy .xls files are not supported by the multi-sheet loader yet. "
+                "Please save the workbook as .xlsx."
+            )
+        config = get_excel_load_config(file_path)
+        table_name = _sanitize_table_name(config.sheet_name)
+        df = load_excel_dataframe(file_path)
         conn.register("__tmp_df", df)
         conn.execute(f'CREATE TABLE "{table_name}" AS SELECT * FROM __tmp_df')
     else:
@@ -52,10 +64,16 @@ def get_or_create_connection(file_path: str) -> tuple[duckdb.DuckDBPyConnection,
     return _CONN_CACHE[file_path]
 
 
-def clear_connection_cache() -> None:
-    for conn, _ in _CONN_CACHE.values():
-        conn.close()
-    _CONN_CACHE.clear()
+def clear_connection_cache(file_path: str | None = None) -> None:
+    if file_path is None:
+        for conn, _ in _CONN_CACHE.values():
+            conn.close()
+        _CONN_CACHE.clear()
+        return
+
+    cached = _CONN_CACHE.pop(file_path, None)
+    if cached is not None:
+        cached[0].close()
 
 
 @tool
@@ -82,7 +100,9 @@ def inspect_schema(file_path: str) -> str:
         "columns": [
             {"name": col, "type": dtype} for col, dtype in columns_info
         ],
-        "sample_rows": json.loads(sample.to_json(orient="records")),
+        "sample_rows": json.loads(
+            sample.to_json(orient="records", date_format="iso")
+        ),
     }
     return json.dumps(schema, ensure_ascii=False, default=str)
 
@@ -116,7 +136,9 @@ def execute_sql(file_path: str, sql: str) -> str:
         return json.dumps(
             {
                 "columns": list(result_df.columns),
-                "data": json.loads(result_df.to_json(orient="records")),
+                "data": json.loads(
+                    result_df.to_json(orient="records", date_format="iso")
+                ),
                 "row_count": len(result_df),
                 "truncated": truncated,
             },
@@ -152,7 +174,7 @@ def get_column_stats(file_path: str, column_name: str) -> str:
             """
         ).fetchdf()
         return json.dumps(
-            json.loads(stats.to_json(orient="records"))[0],
+            json.loads(stats.to_json(orient="records", date_format="iso"))[0],
             ensure_ascii=False,
             default=str,
         )

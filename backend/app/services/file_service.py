@@ -10,7 +10,7 @@ from fastapi import UploadFile
 
 from app.config import get_settings
 
-ALLOWED_EXTENSIONS = {".csv", ".parquet", ".pq", ".xlsx", ".xls"}
+ALLOWED_EXTENSIONS = {".csv", ".parquet", ".pq", ".xlsx"}
 
 
 async def save_upload(file: UploadFile) -> tuple[str, str]:

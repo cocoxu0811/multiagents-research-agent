@@ -53,7 +53,6 @@ export default function FileUpload({ onUploadComplete }: FileUploadProps) {
     accept: {
       "text/csv": [".csv"],
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
-      "application/vnd.ms-excel": [".xls"],
       "application/octet-stream": [".parquet", ".pq"],
     },
     maxFiles: 1,

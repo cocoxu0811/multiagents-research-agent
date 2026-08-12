@@ -49,12 +49,13 @@ export class AnalysisSocket {
     this.ws.send(JSON.stringify({ query }));
   }
 
-  sendApproval(approved: boolean, modifiedSql?: string) {
+  sendApproval(approved: boolean, code?: string) {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
     this.ws.send(
       JSON.stringify({
-        sql_approved: approved,
-        sql_override: modifiedSql,
+        type: "approval",
+        approved,
+        code,
       })
     );
   }

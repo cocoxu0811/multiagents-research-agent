@@ -25,7 +25,7 @@ def descriptive_stats(data_json: str) -> str:
     df = _df_from_query_results(payload)
     desc = df.describe(include="all").fillna("N/A")
     return json.dumps(
-        json.loads(desc.to_json()),
+        json.loads(desc.to_json(date_format="iso")),
         ensure_ascii=False,
         default=str,
     )
@@ -91,7 +91,7 @@ def correlation_analysis(data_json: str, columns: str) -> str:
 
     corr = numeric_df.corr()
     return json.dumps(
-        json.loads(corr.to_json()),
+        json.loads(corr.to_json(date_format="iso")),
         ensure_ascii=False,
         default=str,
     )

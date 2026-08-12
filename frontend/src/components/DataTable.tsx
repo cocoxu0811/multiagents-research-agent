@@ -1,6 +1,7 @@
 "use client";
 
 import type { QueryResultData } from "@/lib/types";
+import { formatDataValue } from "@/lib/utils";
 
 interface DataTableProps {
   data: QueryResultData;
@@ -45,7 +46,7 @@ export default function DataTable({ data }: DataTableProps) {
                     {row[col] == null ? (
                       <span className="text-muted-foreground italic">null</span>
                     ) : (
-                      String(row[col])
+                      formatDataValue(row[col])
                     )}
                   </td>
                 ))}

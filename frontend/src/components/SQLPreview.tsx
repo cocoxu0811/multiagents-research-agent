@@ -2,19 +2,16 @@
 
 import { useState } from "react";
 import { Code2, Check, Pencil, X } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 interface SQLPreviewProps {
   sql: string;
   onApprove?: (sql: string) => void;
-  onReject?: () => void;
   readonly?: boolean;
 }
 
 export default function SQLPreview({
   sql,
   onApprove,
-  onReject,
   readonly = false,
 }: SQLPreviewProps) {
   const [editing, setEditing] = useState(false);

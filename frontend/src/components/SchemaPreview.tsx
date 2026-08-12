@@ -1,7 +1,8 @@
 "use client";
 
-import { Database, TableIcon, Hash } from "lucide-react";
+import { Database } from "lucide-react";
 import type { SchemaInfo } from "@/lib/types";
+import { formatDataValue } from "@/lib/utils";
 
 interface SchemaPreviewProps {
   schema: SchemaInfo;
@@ -45,7 +46,7 @@ export default function SchemaPreview({ schema, fileName }: SchemaPreviewProps) 
                     </span>
                   </td>
                   <td className="py-2 px-3 text-muted-foreground truncate max-w-[200px]">
-                    {String(sampleVal ?? "—")}
+                    {formatDataValue(sampleVal, col.type)}
                   </td>
                 </tr>
               );

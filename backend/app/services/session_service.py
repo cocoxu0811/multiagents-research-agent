@@ -9,11 +9,19 @@ from typing import Any
 
 
 @dataclass
+class FileRecord:
+    file_id: str
+    file_path: str
+    file_name: str
+
+
+@dataclass
 class Session:
     session_id: str
     file_id: str | None = None
     file_path: str | None = None
     file_name: str | None = None
+    files: list[FileRecord] = field(default_factory=list)
     state: dict[str, Any] = field(default_factory=dict)
     history: list[dict[str, Any]] = field(default_factory=list)
     created_at: str = field(default_factory=lambda: datetime.now().isoformat())
@@ -28,7 +36,16 @@ class SessionStore:
     def create(self, file_id: str | None = None, file_path: str | None = None, file_name: str | None = None) -> Session:
         sid = uuid.uuid4().hex[:16]
         session = Session(session_id=sid, file_id=file_id, file_path=file_path, file_name=file_name)
+        if file_id and file_path:
+            session.files.append(FileRecord(file_id=file_id, file_path=file_path, file_name=file_name or file_id))
         self._sessions[sid] = session
+        return session
+
+    def add_file(self, session_id: str, file_id: str, file_path: str, file_name: str) -> Session | None:
+        session = self._sessions.get(session_id)
+        if not session:
+            return None
+        session.files.append(FileRecord(file_id=file_id, file_path=file_path, file_name=file_name))
         return session
 
     def get(self, session_id: str) -> Session | None:
@@ -37,7 +54,7 @@ class SessionStore:
     def update_state(self, session_id: str, state: dict[str, Any]) -> None:
         session = self._sessions.get(session_id)
         if session:
-            session.state = state
+            session.state.update(state)
 
     def add_history(self, session_id: str, entry: dict[str, Any]) -> None:
         session = self._sessions.get(session_id)

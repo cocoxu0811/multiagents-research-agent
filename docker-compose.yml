@@ -5,13 +5,71 @@ services:
       - "8000:8000"
     env_file:
       - ./backend/.env
+    environment:
+      - SANDBOX_URL=http://sandbox-worker:8080
+      - SANDBOX_TOKEN=${SANDBOX_TOKEN:-local-dev-sandbox-token}
+      - ARTIFACT_DIR=/app/artifacts
     volumes:
       - ./uploads:/app/uploads
+      - artifact-data:/app/artifacts
+    networks:
+      - default
+      - sandbox-internal
+    depends_on:
+      sandbox-worker:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 30s
       timeout: 10s
       retries: 3
+
+  sandbox-worker:
+    build: ./sandbox_worker
+    environment:
+      - SANDBOX_TOKEN=${SANDBOX_TOKEN:-local-dev-sandbox-token}
+      - SANDBOX_INPUT_ROOT=/inputs
+      - SANDBOX_ARTIFACT_ROOT=/artifacts
+      - SANDBOX_MAX_OUTPUT_BYTES=33554432
+      - SANDBOX_MAX_ARTIFACTS=20
+    volumes:
+      - ./uploads:/inputs:ro
+      - artifact-data:/artifacts
+    networks:
+      - sandbox-internal
+    depends_on:
+      artifact-init:
+        condition: service_completed_successfully
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777,noexec,nosuid,nodev
+    user: "10001:10001"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 1g
+    cpus: 1.0
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=2)",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  artifact-init:
+    image: alpine:3.22
+    command: ["sh", "-c", "chown -R 10001:10001 /artifacts"]
+    volumes:
+      - artifact-data:/artifacts
+    network_mode: none
+    restart: "no"
 
   frontend:
     build: ./frontend
@@ -22,3 +80,10 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+
+networks:
+  sandbox-internal:
+    internal: true
+
+volumes:
+  artifact-data:
